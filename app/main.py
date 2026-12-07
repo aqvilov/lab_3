@@ -100,3 +100,21 @@ def publish(project_id: int, body: s.Publication, db: DB):
 def read_version(version_id: int, db: DB):
     return find(db, m.Version, version_id)
 
+
+@app.post("/plans", response_model=s.PlanView, status_code=201, tags=["T2"])
+def create_plan(body: s.PlanInput, db: DB):
+    find(db, m.Version, body.version_id)
+    plan = m.Plan(**body.model_dump())
+    db.add(plan)
+    commit(db)
+    return plan
+
+
+@app.post("/plans/{plan_id}/runs", response_model=s.RunView, tags=["T2"])
+def start_run(plan_id: int, db: DB):
+    from .execution import execute, lock_execution, report
+
+    lock_execution(db)
+    plan = find(db, m.Plan, plan_id)
+    return report(db, execute(db, plan))
+
