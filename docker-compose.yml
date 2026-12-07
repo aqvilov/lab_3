@@ -1,7 +1,7 @@
 name: deploy-lab3
 x-node: &node
   build: ./stand
-  image: deploy-lab3-node
+  # Compose names each target image independently.
   healthcheck:
     test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1',22),2).close()"]
     interval: 3s
@@ -46,4 +46,5 @@ volumes:
   keys-b:
   state-a:
   state-b:
+
 
