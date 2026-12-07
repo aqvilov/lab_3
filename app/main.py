@@ -118,3 +118,29 @@ def start_run(plan_id: int, db: DB):
     plan = find(db, m.Plan, plan_id)
     return report(db, execute(db, plan))
 
+
+@app.get("/runs/{run_id}", response_model=s.RunView, tags=["T3"])
+def read_run(run_id: int, db: DB):
+    from .execution import report
+
+    return report(db, find(db, m.Run, run_id))
+
+
+@app.post("/runs/{run_id}/rollback", response_model=s.RunView, tags=["T3"])
+def rollback(run_id: int, db: DB):
+    from .execution import execute, lock_execution, previous_version, report
+
+    lock_execution(db)
+    source = find(db, m.Run, run_id)
+    existing = db.scalar(select(m.Run).where(m.Run.source_run_id == source.id))
+    if existing is not None:
+        return report(db, existing)
+    original = db.get(m.Plan, source.plan_id)
+    target = previous_version(db, source, original)
+    if target is None:
+        raise HTTPException(409, "no common previous successful version for these hosts")
+    plan = m.Plan(version_id=target, environment=original.environment, hosts=original.hosts)
+    db.add(plan)
+    db.flush()
+    return report(db, execute(db, plan, source=source.id))
+
